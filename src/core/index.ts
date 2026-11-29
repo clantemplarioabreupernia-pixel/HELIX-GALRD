@@ -14,6 +14,11 @@ export * from './holographicAcademicLibrary';
 export * from './helixQuantumDisplayPhysics';
 export * from './helixHolographicContainers';
 export * from './helixExtendedLabEngines';
+export * from './helixAppFactory';
+export * from './helixWebGpuCompute';
+export * from './helixHardwareBridge';
+export * from './helixProceduralHyperEngine';
+export * from './helixCinemaTemporalEngine';
+export * from './helixGlbExporter';
+export * from './helixUniversalComposer';
 export * from '../data/disciplines33';
-
-

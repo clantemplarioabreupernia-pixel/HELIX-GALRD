@@ -569,14 +569,29 @@ export function EngineeringRightDock({
         ].join('\n');
       }
 
+      const durationMs = Number((performance.now() - t0).toFixed(3));
       setCellOutputs((prev) => ({
         ...prev,
         [cell.id]: {
           text,
-          durationMs: Number((performance.now() - t0).toFixed(3)),
+          durationMs,
           status: 'ok',
         },
       }));
+      void fetch('/api/evolution/memory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'colabRun',
+          payload: {
+            cellId: cell.id,
+            title: cell.title,
+            durationMs,
+            status: 'ok',
+            summary: text.split('\n')[0] ?? 'Ejecutado',
+          },
+        }),
+      }).catch(() => {});
     } catch (err) {
       setCellOutputs((prev) => ({
         ...prev,

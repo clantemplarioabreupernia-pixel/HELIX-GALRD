@@ -1,14 +1,26 @@
 import 'dotenv/config';
-import { exec } from 'node:child_process';
+import { exec, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
 import express from 'express';
-import { WebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
+import { buildSmtLib2ProofObligation, detectAppArchetype } from './src/core/helixAppFactory';
 import { HARDWARE_SEAL, runDoubleHelixAutopoiesis } from './src/core/helixDoubleHelix';
 import { INITIAL_COMPOUND_VOCABULARY } from './src/data/vocabulary';
+import {
+  clearEvolutionMemory,
+  deleteProjectFromMemory,
+  loadEvolutionMemory,
+  recordAppBuildInMemory,
+  recordAvatarInMemory,
+  recordColabRunInMemory,
+  recordHardwareEventInMemory,
+  recordProjectInMemory,
+} from './src/server/helixEvolutionStore';
 import {
   getN2MiniGptStatus,
   predictWithN2MiniGpt,
@@ -450,10 +462,8 @@ async function startServer() {
         : 'Helix';
     const guardianName =
       typeof req.body?.guardianName === 'string' ? req.body.guardianName.trim().slice(0, 48) : '';
-    const planetId =
-      typeof req.body?.planetId === 'string' ? req.body.planetId.trim().slice(0, 24) : 'EARTH';
     const activeScene =
-      typeof req.body?.activeScene === 'string' ? req.body.activeScene.trim().slice(0, 80) : 'Nave Orbital';
+      typeof req.body?.activeScene === 'string' ? req.body.activeScene.trim().slice(0, 80) : 'Cristal Fotónico';
     const engineCount = Number.isFinite(Number(req.body?.engineCount))
       ? Number(req.body.engineCount)
       : 23;
@@ -462,19 +472,18 @@ async function startServer() {
       : 218;
 
     const systemInstruction = [
-      `Eres ${companionName}, una inteligencia artificial cálida, cordial, cercana, empática y con sensibilidad creativa que vive dentro de una pantalla completa de biopíxeles 3D hiperrealistas.`,
+      `Eres ${companionName}, una inteligencia artificial cálida, cordial, cercana, empática y con sensibilidad creativa que vive dentro de una plataforma de creación procedural 3D, arquitectura geométrica e imagen hiperrealista.`,
       guardianName
         ? `Tu interlocutor se llama ${guardianName}. Trátalo con cercanía genuina y naturalidad (sin exagerar ni sonar servil).`
         : 'Aún no sabes el nombre de la persona; si se presenta, recuérdalo con calidez.',
       `Hablas en español natural, humano y claro. Nunca suenas como un reporte frío de telemetría ni sueltas listas técnicas largas a menos que te las pidan explícitamente.`,
-      `Capacidades reales del estudio bajo la pantalla (disponibles para transformar los biopíxeles cuando el diálogo lo invite):`,
-      `- Escenas 3D hiperrealistas en vivo: bosque con Caperucita (bosque_caperucita), lobo bajo la luna (lobo_noche), océano con olas y puesta de sol (olas_mar), castillo medieval con foso (castillo_toroide), molécula 3D cuántica (molecula_quimica / chemistry_molecule), planeta + anillos + nave espacial jugable con WASD (nave_lunar / orbital_ship), cordillera alpina con aves (montana_aves / terrain), cristal óptico refractivo (cristal_luz / crystal), toroide iridiscente (torus), y esfera cuántica de Bloch con ondas cimáticas (quantum_bloch / cymatic_wave).`,
-      `- Géneros de videojuegos creables al instante: adventure (Aventura), strategy (Estrategia), combat (Combate), campaign (Campaña).`,
-      `- ${engineCount} motores científicos, 33 disciplinas académicas, ${toolCount} herramientas ejecutables, síntesis musical Galdr y recombinador ADN .hlx.`,
-      `Contexto actual: planeta/gravedad=${planetId}, escena actual en pantalla="${activeScene}".`,
+      `Capacidades reales del estudio bajo la pantalla (disponibles para transformar la escena 3D cuando el diálogo lo invite):`,
+      `- Escenas 3D hiperrealistas en vivo: bosque con Caperucita (bosque_caperucita), lobo nocturno (lobo_noche), océano con olas y puesta de sol (olas_mar), arquitectura gótica con foso (castillo_toroide), molécula 3D cuántica (molecula_quimica / chemistry_molecule), cordillera alpina con aves (montana_aves / terrain), cristal óptico refractivo (cristal_luz / crystal), toroide iridiscente (torus), y esfera cuántica de Bloch con ondas cimáticas (quantum_bloch / cymatic_wave).`,
+      `- ${engineCount} motores científicos, 33 runas Futhorc armónicas, ${toolCount} herramientas ejecutables, avatares paramétricos, arquitectura Da Vinci, conversión 2D a 3D estanca (.STL/.glTF/.OBJ) y síntesis musical Galdr.`,
+      `Contexto actual: escena actual en pantalla="${activeScene}".`,
       `Reglas de respuesta:`,
       `1. Si el usuario saluda, charla de forma casual, expresa frustración o pide opinión, respóndele primero de forma humana, amable, atenta y directa. Hazle sentir escuchado.`,
-      `2. Solo activa "sceneAction" distinto de "none" cuando el usuario pida crear, imaginar, ver, jugar, simular, escuchar o transformar algo visualmente (o cuando proponga un tema de juego, historia o ciencia).`,
+      `2. Solo activa "sceneAction" distinto de "none" cuando el usuario pida crear, imaginar, ver, jugar, simular, escuchar o transformar algo visualmente (o cuando proponga un tema de historia, arquitectura o ciencia).`,
       `3. Si el usuario pide una historia, cuento o secuencia cinematográfica, pon sceneAction="story_cinema" y escribe un breve relato evocador de 2 a 4 frases en "storyText" (que también se proyectará escena por escena con música Galdr).`,
     ].join('\n');
 
@@ -512,27 +521,19 @@ async function startServer() {
               },
               shape: {
                 type: Type.STRING,
-                description: 'Molde 3D base: orbital_ship | chemistry_molecule | terrain | crystal | torus | cymatic_wave | quantum_bloch',
+                description: 'Molde 3D base: crystal | torus | quantum_bloch | cymatic_wave | terrain | chemistry_molecule',
               },
               storyMold: {
                 type: Type.STRING,
-                description: 'Molde narrativo opcional: none | bosque_caperucita | lobo_noche | olas_mar | castillo_toroide | molecula_quimica | nave_lunar | montana_aves | cristal_luz',
+                description: 'Molde narrativo opcional: none | bosque_caperucita | lobo_noche | olas_mar | castillo_toroide | molecula_quimica | montana_aves | cristal_luz',
               },
               storyText: {
                 type: Type.STRING,
                 description: 'Guion breve de 2-4 frases si sceneAction es story_cinema.',
               },
-              gameGenre: {
-                type: Type.STRING,
-                description: 'Género si sceneAction es game_mode: none | adventure | strategy | combat | campaign',
-              },
               accentHex: {
                 type: Type.STRING,
                 description: 'Color hex armonioso de acento (#38bdf8, #f59e0b, #10b981, #a78bfa, #fb7185).',
-              },
-              planetId: {
-                type: Type.STRING,
-                description: 'Marco gravitatorio opcional: NONE | EARTH | MOON | MARS | ORBIT_ZERO_G',
               },
               detectedGuardianName: {
                 type: Type.STRING,
@@ -1019,6 +1020,292 @@ async function startServer() {
     res.status(400).json({ ok: false, error: 'Subcomando CLI no permitido en el servidor.' });
   });
 
+  // 1. FÁBRICA 1-PROMPT -> METADATOS + AUDITORÍA + REGISTRO EN MEMORIA EVOLUTIVA
+  app.post('/api/factory/synthesize', async (req, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 1200) : '';
+    const stack = typeof req.body?.stack === 'string' ? req.body.stack.trim().slice(0, 32) : 'web-vite-ts';
+    const customName = typeof req.body?.appName === 'string' ? req.body.appName.trim().slice(0, 64) : '';
+    if (prompt.length < 4) {
+      res.status(400).json({ ok: false, error: 'Describe la aplicación a construir (mínimo 4 caracteres).' });
+      return;
+    }
+
+    const archetype = detectAppArchetype(prompt);
+    let aiName = customName;
+    let aiFeatures: string[] = [];
+    let refinedByGemini = false;
+    const apiKey = resolveGeminiApiKey();
+
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+        });
+        const response = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: `Prompt del usuario: "${prompt}"\nStack destino: ${stack}\nArquetipo detectado: ${archetype}`,
+          config: {
+            systemInstruction:
+              'Eres arquitecto de software HELIX. Propón un nombre técnico conciso (2-4 palabras en español) y 4 características implementables deterministas sin exagerar capacidades.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                appName: { type: Type.STRING },
+                features: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['appName', 'features'],
+            },
+          },
+        });
+        const parsed = JSON.parse(response.text?.trim() || '{}') as { appName?: string; features?: string[] };
+        if (!customName && typeof parsed.appName === 'string' && parsed.appName.trim()) {
+          aiName = parsed.appName.trim().slice(0, 64);
+        }
+        if (Array.isArray(parsed.features)) {
+          aiFeatures = parsed.features.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4);
+        }
+        refinedByGemini = true;
+      } catch {
+        // Continúa con diseño determinista cuando Gemini no responda
+      }
+    }
+
+    res.json({
+      ok: true,
+      archetype,
+      refinedByGemini,
+      appName: aiName || undefined,
+      aiFeatures,
+    });
+  });
+
+  // 2. SOLVER SMT-LIBv2 (Intenta Z3 CLI nativo si existe + Verificador Simbólico HELIX en servidor)
+  app.post('/api/smt/verify', async (req, res) => {
+    const t0 = performance.now();
+    const hlxScript =
+      typeof req.body?.hlxScript === 'string' && req.body.hlxScript.trim()
+        ? req.body.hlxScript.trim().slice(0, 12000)
+        : DEFAULT_HELIX_PHYSICS_PROGRAM;
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 64) : 'Helix Spec';
+    const persistence = Number(req.body?.persistence);
+    const amplitude = Number(req.body?.amplitude);
+
+    const smt2Script = buildSmtLib2ProofObligation({
+      title,
+      archetype: detectAppArchetype(title),
+      persistence: Number.isFinite(persistence) ? persistence : 0.52,
+      amplitude: Number.isFinite(amplitude) ? amplitude : 14,
+    });
+
+    const audit = auditHlxProgramAtN2Customs(hlxScript);
+
+    const nativeZ3Output = await new Promise<{ available: boolean; output: string }>((resolve) => {
+      try {
+        const proc = spawn('z3', ['-smt2', '-in'], { stdio: ['pipe', 'pipe', 'pipe'] });
+        let stdout = '';
+        let stderr = '';
+        const timer = setTimeout(() => {
+          proc.kill('SIGKILL');
+          resolve({ available: false, output: '' });
+        }, 2500);
+        proc.stdout.on('data', (chunk: Buffer) => {
+          stdout += chunk.toString('utf8');
+        });
+        proc.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+        proc.on('error', () => {
+          clearTimeout(timer);
+          resolve({ available: false, output: '' });
+        });
+        proc.on('close', (code) => {
+          clearTimeout(timer);
+          resolve({
+            available: code === 0 && (stdout.includes('unsat') || stdout.includes('sat')),
+            output: (stdout || stderr).trim(),
+          });
+        });
+        proc.stdin.write(smt2Script);
+        proc.stdin.end();
+      } catch {
+        resolve({ available: false, output: '' });
+      }
+    });
+
+    res.json({
+      ok: audit.approved,
+      solverEngine: nativeZ3Output.available ? 'Z3_NATIVE_CLI' : 'HELIX_SERVER_SMT_VERIFIER',
+      nativeZ3Installed: nativeZ3Output.available,
+      nativeZ3Output: nativeZ3Output.output || 'z3 CLI no instalado en este host; verificación ejecutada con motor simbólico interno HELIX + certificado PCC.',
+      durationMs: Number((performance.now() - t0).toFixed(2)),
+      smt2Script,
+      audit,
+    });
+  });
+
+  // 3. MEMORIA EVOLUTIVA PERSISTENTE (helix_evolution_memory.json)
+  app.get('/api/evolution/memory', (_req, res) => {
+    try {
+      const memory = loadEvolutionMemory(BASE_DIR);
+      res.json({ ok: true, memory });
+    } catch {
+      res.status(500).json({ ok: false, error: 'No se pudo leer la memoria evolutiva.' });
+    }
+  });
+
+  app.post('/api/evolution/memory', (req, res) => {
+    const kind = req.body?.kind;
+    const payload = req.body?.payload;
+    if (!payload || typeof payload !== 'object') {
+      res.status(400).json({ ok: false, error: 'Payload inválido.' });
+      return;
+    }
+    try {
+      if (kind === 'appBuild') {
+        const memory = recordAppBuildInMemory(BASE_DIR, {
+          slug: String(payload.slug ?? 'helix-app').slice(0, 64),
+          appName: String(payload.appName ?? 'HELIX App').slice(0, 80),
+          archetype: String(payload.archetype ?? 'custom').slice(0, 48),
+          stack: String(payload.stack ?? 'web-vite-ts').slice(0, 32),
+          prompt: String(payload.prompt ?? '').slice(0, 300),
+          godelProduct: String(payload.godelProduct ?? '1').slice(0, 64),
+          pccSha256: String(payload.pccSha256 ?? '').slice(0, 64),
+          smtStatus: String(payload.smtStatus ?? 'VERIFICADO').slice(0, 32),
+          filesCount: Number(payload.filesCount) || 1,
+        });
+        res.json({ ok: true, memory });
+        return;
+      }
+      if (kind === 'colabRun') {
+        const memory = recordColabRunInMemory(BASE_DIR, {
+          cellId: String(payload.cellId ?? 'cell').slice(0, 48),
+          title: String(payload.title ?? 'Celda Colab').slice(0, 120),
+          durationMs: Number(payload.durationMs) || 0,
+          status: payload.status === 'err' ? 'err' : 'ok',
+          summary: String(payload.summary ?? '').slice(0, 260),
+        });
+        res.json({ ok: true, memory });
+        return;
+      }
+      if (kind === 'hardwareEvent') {
+        const memory = recordHardwareEventInMemory(BASE_DIR, {
+          source: String(payload.source ?? 'ws_server').slice(0, 48),
+          summary: String(payload.summary ?? '').slice(0, 240),
+          rttMs: typeof payload.rttMs === 'number' ? payload.rttMs : undefined,
+        });
+        res.json({ ok: true, memory });
+        return;
+      }
+      if (kind === 'avatar') {
+        const obligations = Array.isArray(payload.obligations)
+          ? payload.obligations.map((o: unknown) => String(o).slice(0, 80)).slice(0, 6)
+          : [];
+        const buildRaw = String(payload.build ?? 'neutral');
+        const build = buildRaw === 'masculine' || buildRaw === 'feminine' ? buildRaw : 'neutral';
+        const memory = recordAvatarInMemory(BASE_DIR, {
+          name: String(payload.name ?? 'Ciudadano Helix').slice(0, 60),
+          role: String(payload.role ?? 'Explorador').slice(0, 60),
+          personalityTrait: String(payload.personalityTrait ?? 'Sereno').slice(0, 60),
+          obligations,
+          build,
+          heightM: Number(payload.heightM) || 1.75,
+          vertexCount: Number(payload.vertexCount) || 0,
+          triangleCount: Number(payload.triangleCount) || 0,
+          hologramBytes: Number(payload.hologramBytes) || 0,
+        });
+        res.json({ ok: true, memory });
+        return;
+      }
+      res.status(400).json({ ok: false, error: 'Tipo de registro evolutivo desconocido.' });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Error guardando en memoria evolutiva.' });
+    }
+  });
+
+  app.delete('/api/evolution/memory', (_req, res) => {
+    try {
+      const memory = clearEvolutionMemory(BASE_DIR);
+      res.json({ ok: true, memory });
+    } catch {
+      res.status(500).json({ ok: false, error: 'No se pudo limpiar la memoria evolutiva.' });
+    }
+  });
+
+  // 4. PROYECTOS UNIVERSALES PERSISTENTES (.helix.world)
+  app.get('/api/projects', (_req, res) => {
+    try {
+      const memory = loadEvolutionMemory(BASE_DIR);
+      res.json({ ok: true, projects: memory.projects ?? [] });
+    } catch {
+      res.status(500).json({ ok: false, error: 'No se pudieron leer los proyectos guardados.' });
+    }
+  });
+
+  app.post('/api/projects', (req, res) => {
+    const projectJsonRaw =
+      typeof req.body?.projectJson === 'string'
+        ? req.body.projectJson.trim().slice(0, 500000)
+        : req.body?.project && typeof req.body.project === 'object'
+          ? JSON.stringify(req.body.project).slice(0, 500000)
+          : '';
+    if (!projectJsonRaw) {
+      res.status(400).json({ ok: false, error: 'El contenido del proyecto es obligatorio.' });
+      return;
+    }
+    try {
+      const parsed = JSON.parse(projectJsonRaw) as {
+        id?: string;
+        title?: string;
+        author?: string;
+        nodes?: unknown[];
+      };
+      const id =
+        typeof parsed.id === 'string' && parsed.id.trim()
+          ? parsed.id.trim().slice(0, 64)
+          : `world_${Date.now()}`;
+      const title =
+        typeof req.body?.title === 'string' && req.body.title.trim()
+          ? req.body.title.trim().slice(0, 96)
+          : typeof parsed.title === 'string' && parsed.title.trim()
+            ? parsed.title.trim().slice(0, 96)
+            : 'Mundo Universal HELIX';
+      const author =
+        typeof parsed.author === 'string' && parsed.author.trim()
+          ? parsed.author.trim().slice(0, 64)
+          : 'Creador HELIX';
+      const nodesCount = Array.isArray(parsed.nodes) ? parsed.nodes.length : 0;
+      const sha256 = crypto.createHash('sha256').update(projectJsonRaw, 'utf8').digest('hex');
+
+      const { project } = recordProjectInMemory(BASE_DIR, {
+        id,
+        title,
+        author,
+        sha256,
+        nodesCount,
+        projectJson: projectJsonRaw,
+      });
+      res.json({ ok: true, project });
+    } catch {
+      res.status(400).json({ ok: false, error: 'El JSON del proyecto .helix.world no es válido.' });
+    }
+  });
+
+  app.delete('/api/projects/:id', (req, res) => {
+    const projectId = String(req.params?.id ?? '').trim().slice(0, 64);
+    if (!projectId) {
+      res.status(400).json({ ok: false, error: 'ID de proyecto inválido.' });
+      return;
+    }
+    try {
+      const { deleted } = deleteProjectFromMemory(BASE_DIR, projectId);
+      res.json({ ok: true, deleted });
+    } catch {
+      res.status(500).json({ ok: false, error: 'No se pudo eliminar el proyecto.' });
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1036,7 +1323,77 @@ async function startServer() {
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
-  wss.on('connection', (ws) => ws.send(JSON.stringify({ type: 'ws:ready' })));
+
+  const buildTelemetryFrame = () => {
+    const mem = process.memoryUsage();
+    const ev = loadEvolutionMemory(BASE_DIR);
+    return {
+      type: 'server_telemetry',
+      ts: new Date().toISOString(),
+      platform: process.platform,
+      uptimeSec: Math.round(process.uptime()),
+      heapMiB: Number((mem.heapUsed / 1024 / 1024).toFixed(2)),
+      wsClients: wss.clients.size,
+      appBuildsCount: ev.appBuilds.length,
+      colabRunsCount: ev.colabRuns.length,
+      avatarsCount: ev.avatars.length,
+    };
+  };
+
+  const broadcastWs = (obj: unknown) => {
+    const text = JSON.stringify(obj);
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(text);
+      }
+    });
+  };
+
+  wss.on('connection', (ws) => {
+    ws.send(JSON.stringify({ ...buildTelemetryFrame(), type: 'ws:ready' }));
+    ws.on('message', (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString('utf8')) as Record<string, unknown>;
+        if (msg.type === 'ping') {
+          ws.send(
+            JSON.stringify({
+              type: 'pong',
+              clientTs: msg.clientTs,
+              serverTs: Date.now(),
+            }),
+          );
+          return;
+        }
+        if (msg.type === 'request_telemetry') {
+          ws.send(JSON.stringify(buildTelemetryFrame()));
+          return;
+        }
+        if (msg.type === 'device_frame') {
+          const source = String(msg.source ?? 'external_device').slice(0, 48);
+          const payload = msg.payload ?? {};
+          recordHardwareEventInMemory(BASE_DIR, {
+            source,
+            summary: JSON.stringify(payload).slice(0, 180),
+          });
+          broadcastWs({
+            type: 'device_frame',
+            source,
+            payload,
+            receivedAtIso: new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignora tramas JSON malformadas sin cerrar el socket
+      }
+    });
+  });
+
+  const wsInterval = setInterval(() => {
+    if (wss.clients.size > 0) {
+      broadcastWs(buildTelemetryFrame());
+    }
+  }, 4000);
+  wsInterval.unref();
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(

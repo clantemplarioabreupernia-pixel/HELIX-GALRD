@@ -155,7 +155,83 @@ import {
   ulpDistanceFloat64,
   verifyTerrainParametersFormal,
 } from '../core/helixExtendedLabEngines';
+import {
+  buildSmtLib2ProofObligation,
+  detectAppArchetype,
+  synthesizeCompleteHelixApp,
+} from '../core/helixAppFactory';
+import {
+  HELIX_BIOPIXEL_WGSL_COMPUTE,
+  stepParallelParticleComputeCpu,
+} from '../core/helixWebGpuCompute';
+import {
+  generateEsp32ArduinoSketch,
+  generatePcDaemonGoBridge,
+  parseHardwareTelemetryLine,
+} from '../core/helixHardwareBridge';
 import { BASE_HELIX_TOOL_CATALOG } from '../core/helixToolCatalog159';
+import {
+  buildPresetSdf,
+  computeAnatomicalProportions,
+  computePhysicalCameraOptics,
+  COORDINATE_SYSTEM,
+  DEFAULT_IPD_METERS,
+  dqBlend,
+  dqFromAxisAngleTranslation,
+  dqTransformPoint,
+  encodeSdfToSparse3dDct,
+  evaluateCookTorranceGgxBrdf,
+  evaluateSparse3dDct,
+  exportMeshToGltfJson,
+  exportMeshToObj,
+  exportMeshToStlAscii,
+  extractIsoSurfaceMesh,
+  generateParametricAvatarAsset,
+  HELIX_PBR_COOK_TORRANCE_ACES_GLSL,
+  hrrCircularConvolve,
+  hrrCircularCorrelate,
+  propagateAngularSpectrum2D,
+  sdSphere,
+  SEPARABLE_SSS_SKIN_RADII,
+  sminPolynomial,
+  WORLD_UNIT_METERS,
+} from '../core/helixProceduralHyperEngine';
+import { exportMeshToGlbBinary } from '../core/helixGlbExporter';
+import {
+  buildUniversalNodeMesh,
+  GoapAgentState,
+  HrrSemanticMemory,
+  stepAutonomousGoapAgent,
+  verifyAndFixSceneCoherence,
+} from '../core/helixUniversalComposer';
+import {
+  accumulateTemporalBufferEma,
+  applyBrownConradyDistortion,
+  applyChromaticLensShift,
+  BidirectionalGaldrRecorder,
+  buildHelixZeroGcGoCinemaZip,
+  buildWorldEntitySdf,
+  computeDualNegativeSymmetryNormal,
+  computeHaltonJitterPair,
+  computeHandheldCameraJitter,
+  computeRealLensProjection,
+  computeRuleOfThirdsFraming,
+  computeScreenVelocityVector,
+  computeShutterExposure,
+  computeTemporalFilmGrainDelta,
+  evaluateFastBrusLambdaNm,
+  FUTHORC_RUNE_FORCE_TABLE,
+  generateBuiltin2DStencil,
+  HELIX_CINEMA_TEMPORAL_OPTICS_GLSL,
+  HELIX_FAST_BRUS_CAUCHY_DUAL_GLSL,
+  HELIX_LIQUID_SCREEN_BRUS_CAUCHY_FRAG_ES300,
+  inflate2DImageToWatertightMesh,
+  precomputeBrusShaderConstants,
+  stepCriticallyDampedSpring,
+  stepKelvinVoigtNemesisStable120Hz,
+  synthesizeRunicWorldSculpture,
+  WORLD_VECTOR_METRICS,
+} from '../core/helixCinemaTemporalEngine';
 
 export interface TestCaseResult {
   id: string;
@@ -1847,6 +1923,511 @@ export function runHelixTestSuite(): TestCaseResult[] {
       terrainSat.status === 'SAT_VALID' &&
       terrainUnsat.status === 'UNSAT_VIOLATION',
     detail: `Verlet(${zgComp.verletEnergyDriftRatio})<Euler(${zgComp.eulerEnergyDriftRatio}), Collatz27=${collatz27.stoppingTime}/${collatz27.peakStr}, R=${phaseCore.initialOrderParameter}→${phaseCore.finalOrderParameter}, ULP=${ulpOne}`,
+  });
+
+  // 49. Fábrica 1-Prompt -> Proyecto Compilable (.zip PKZIP) con ADN verificado + SMT-LIBv2
+  const webBundle = synthesizeCompleteHelixApp({
+    prompt: 'Juego orbital Zero-G con Verlet y física espacial',
+    stack: 'web-vite-ts',
+  });
+  const goBundle = synthesizeCompleteHelixApp({
+    prompt: 'Microservicio Go para telemetría ESP32 en tiempo real',
+    stack: 'go-service',
+  });
+  const fullStackBundle = synthesizeCompleteHelixApp({
+    prompt: 'Bóveda contable P33 de 64 bytes',
+    stack: 'fullstack-ws',
+  });
+  const webZipHeaderOk =
+    webBundle.zipBytes[0] === 0x50 &&
+    webBundle.zipBytes[1] === 0x4b &&
+    webBundle.zipBytes[2] === 0x03 &&
+    webBundle.zipBytes[3] === 0x04;
+
+  results.push({
+    id: 'app-factory-1prompt-zip-dna',
+    name: 'Fábrica 1-Prompt: Generación de proyectos compilables (.zip) en Web Vite, Go y Full-Stack con SMT-LIBv2',
+    passed:
+      webZipHeaderOk &&
+      webBundle.smtStatus === 'VERIFICADO' &&
+      webBundle.files.some((f) => f.path.endsWith('src/App.tsx')) &&
+      webBundle.files.some((f) => f.path.endsWith('proof/invariants.smt2')) &&
+      goBundle.archetype === 'esp32-telemetry-hub' &&
+      goBundle.files.some((f) => f.path.endsWith('cmd/main.go')) &&
+      fullStackBundle.archetype === 'crystal-vault-p33' &&
+      fullStackBundle.files.some((f) => f.path.endsWith('cmd/main.go')) &&
+      fullStackBundle.files.some((f) => f.path.endsWith('src/math/helixCoreDna.ts')),
+    detail: `WebFiles=${webBundle.files.length}, GoFiles=${goBundle.files.length}, FullFiles=${fullStackBundle.files.length}, SMT=${webBundle.smtStatus}, PKZIP=${webZipHeaderOk}`,
+  });
+
+  // 50. Motor Paralelo WGSL / Float32Array + Generador SMT-LIBv2 QF_NRA
+  const computeStep = stepParallelParticleComputeCpu({
+    particleCount: 1024,
+    curlGain: 0.45,
+    viscosityEta: 0.08,
+    dtSec: 0.016,
+    substeps: 4,
+    seed: 137,
+  });
+  const smt2Doc = buildSmtLib2ProofObligation({
+    title: 'Optical Fresnel Check',
+    archetype: detectAppArchetype('cristal óptico'),
+    persistence: 0.52,
+    amplitude: 14,
+  });
+
+  results.push({
+    id: 'webgpu-wgsl-cpu-parallel-and-smt2',
+    name: 'Cómputo paralelo (WGSL Compute / Float32Array) + Emisor SMT-LIBv2 (QF_NRA)',
+    passed:
+      HELIX_BIOPIXEL_WGSL_COMPUTE.includes('@compute @workgroup_size(64)') &&
+      computeStep.particleCount === 1024 &&
+      computeStep.workgroupsDispatched === 16 &&
+      computeStep.totalKineticEnergy > 0 &&
+      computeStep.samplePositions.length === 48 &&
+      Number.isFinite(computeStep.meanStress) &&
+      smt2Doc.includes('(set-logic QF_NRA)') &&
+      smt2Doc.includes('(check-sat)'),
+    detail: `Workgroups=${computeStep.workgroupsDispatched}, E_cin=${computeStep.totalKineticEnergy}, Stress=${computeStep.meanStress}, ms=${computeStep.durationMs}`,
+  });
+
+  // 51. Puente Físico Hardware (WebSerial Parser JSON / KEY=VALUE + Sketches ESP32/Go)
+  const parsedJson = parseHardwareTelemetryLine('{"tempC":34.5,"voltageV":3.28,"uptimeSec":42}', 'esp32_webserial');
+  const parsedKv = parseHardwareTelemetryLine('TEMP=29.4,V=3.31,HEAP=4.2', 'pc_go_daemon');
+  const inoSketch = generateEsp32ArduinoSketch();
+  const goDaemon = generatePcDaemonGoBridge('ws://localhost:3000/ws');
+
+  results.push({
+    id: 'hardware-bridge-webserial-esp32-go',
+    name: 'Puente Físico Hardware: Parser ESP32 (JSON/KV) + Firmware .ino + Daemon Go WebSocket',
+    passed:
+      parsedJson !== null &&
+      parsedJson.tempC === 34.5 &&
+      parsedJson.voltageV === 3.28 &&
+      parsedKv !== null &&
+      parsedKv.tempC === 29.4 &&
+      parsedKv.heapMiB === 4.2 &&
+      inoSketch.includes('Serial.begin(115200)') &&
+      goDaemon.includes('device_frame') &&
+      goDaemon.includes('ws://localhost:3000/ws'),
+    detail: `JSON(T=${parsedJson?.tempC}°C,V=${parsedJson?.voltageV}V), KV(T=${parsedKv?.tempC}°C,Heap=${parsedKv?.heapMiB}MiB)`,
+  });
+
+  // 52. Motor Procedural 3D: Escala métrica (1u=1m), SDF + smin, Dual-Grid Surface Nets y exportadores .obj / .stl / .gltf
+  const anatMale = computeAnatomicalProportions({ heightM: 1.75, build: 'masculine', musculature: 0.5 });
+  const anatFemale = computeAnatomicalProportions({ heightM: 1.75, build: 'feminine', musculature: 0.2 });
+  const sminVal = sminPolynomial(0.1, 0.12, 0.14);
+  const monolithMesh = extractIsoSurfaceMesh(buildPresetSdf('monolith'), 1.0, 12, 'helix_monolith');
+  const objOut = exportMeshToObj(monolithMesh);
+  const stlOut = exportMeshToStlAscii(monolithMesh);
+  const gltfOut = exportMeshToGltfJson(monolithMesh);
+  const gltfParsed = JSON.parse(gltfOut) as { asset?: { version?: string }; meshes?: unknown[] };
+
+  results.push({
+    id: 'procedural-3d-sdf-surface-mesh-exporters',
+    name: 'Motor Procedural 3D: Escala métrica, smin, Dual-Grid Surface Nets y exportadores .OBJ / .STL / .glTF 2.0',
+    passed:
+      WORLD_UNIT_METERS === 1.0 &&
+      COORDINATE_SYSTEM === 'RIGHT_HANDED_Y_UP' &&
+      DEFAULT_IPD_METERS === 0.063 &&
+      anatMale.armSpanM === 1.75 &&
+      anatMale.shoulderWidthM > anatFemale.shoulderWidthM &&
+      anatMale.joints.length === 16 &&
+      sminVal < 0.1 &&
+      monolithMesh.vertexCount > 40 &&
+      monolithMesh.triangleCount > 60 &&
+      objOut.includes('v ') &&
+      objOut.includes('f ') &&
+      stlOut.startsWith('solid helix_monolith') &&
+      stlOut.includes('endsolid helix_monolith') &&
+      gltfParsed.asset?.version === '2.0' &&
+      Array.isArray(gltfParsed.meshes) &&
+      gltfParsed.meshes.length === 1,
+    detail: `Vértices=${monolithMesh.vertexCount}, Triángulos=${monolithMesh.triangleCount}, IPD=${anatMale.ipdM}m, glTF=${gltfParsed.asset?.version}`,
+  });
+
+  // 53. Avatares Paramétricos + Dual Quaternion Skinning + Pelo Catmull-Rom + Compresión Holográfica (~4 KB)
+  const dqId = dqFromAxisAngleTranslation([0, 0, 1], 0, [0, 0, 0]);
+  const dqRot = dqFromAxisAngleTranslation([0, 0, 1], Math.PI / 2, [1, 2, 0]);
+  const dqBlended = dqBlend(dqId, dqRot, 1.0);
+  const dqPt = dqTransformPoint(dqBlended, [1, 0, 0]);
+  const avatarAsset = generateParametricAvatarAsset(
+    {
+      name: 'Elena Prueba',
+      role: 'Arquitecta Orbital',
+      personalityTrait: 'Metódica',
+      obligations: ['Revisar escudos', 'Calibrar lentes'],
+      heightM: 1.72,
+      build: 'feminine',
+      musculature: 0.35,
+      weightFactor: 0.3,
+      ageFactor: 0.25,
+      armRaiseDeg: 18,
+      hairLengthM: 0.3,
+      hairFrizz: 0.25,
+      seed: 137,
+    },
+    12,
+  );
+
+  results.push({
+    id: 'parametric-avatars-dqs-hair-4kb-hologram',
+    name: 'Avatares Paramétricos: Dual Quaternion Skinning, Pelo Catmull-Rom y Compresión 3D DCT (~4 KB)',
+    passed:
+      Math.hypot(dqPt[0] - 1, dqPt[1] - 3, dqPt[2] - 0) < 1e-6 &&
+      avatarAsset.mesh.vertexCount > 30 &&
+      avatarAsset.mesh.triangleCount > 40 &&
+      avatarAsset.hairStrands.length === 18 &&
+      avatarAsset.hairStrands[0].length === 5 &&
+      avatarAsset.hologram4Kb.estimatedRamBytes <= 4112 &&
+      avatarAsset.compressionRatioPct > 99.9,
+    detail: `DQS=[${dqPt.map((v) => v.toFixed(2)).join(',')}], AvatarTri=${avatarAsset.mesh.triangleCount}, Pelo=${avatarAsset.hairStrands.length}×5, Holo=${avatarAsset.hologram4Kb.estimatedRamBytes}B (${avatarAsset.compressionRatioPct}%)`,
+  });
+
+  // 54. Memoria Espectral 3D DCT / HRR + Propagación Angular 2D FFT + Cook-Torrance GGX + Cámara Física + ACES
+  const unitSphSdf = (x: number, y: number, z: number) => sdSphere(x - 0.5, y - 0.5, z - 0.5, 0.32);
+  const sphHolo = encodeSdfToSparse3dDct(unitSphSdf, 10, 256, 1.0, 137);
+  const dctCenter = evaluateSparse3dDct(sphHolo, 0.5, 0.5, 0.5);
+  const dctCorner = evaluateSparse3dDct(sphHolo, 0.95, 0.95, 0.95);
+
+  const sInv = 1 / Math.sqrt(8);
+  const keyVec = new Float64Array([sInv, -sInv, sInv, -sInv, sInv, sInv, -sInv, -sInv]);
+  const valVec = new Float64Array([0, 1, 0, 0, 0, 0, 0, 0]);
+  const traceVec = hrrCircularConvolve(keyVec, valVec);
+  const recoveredVec = hrrCircularCorrelate(keyVec, traceVec);
+  const maxIdx = Array.from(recoveredVec).reduce((bestI, v, i, arr) => (v > arr[bestI] ? i : bestI), 0);
+
+  const nAsm = 16;
+  const ampIn = new Float64Array(nAsm * nAsm);
+  const phIn = new Float64Array(nAsm * nAsm);
+  for (let y = 5; y <= 10; y++) {
+    for (let x = 5; x <= 10; x++) {
+      ampIn[y * nAsm + x] = 1.0;
+    }
+  }
+  const asmOut = propagateAngularSpectrum2D(ampIn, phIn, nAsm, 532e-9, 0.002, 8e-6);
+
+  const brdfOut = evaluateCookTorranceGgxBrdf({
+    albedo: [0.78, 0.56, 0.46],
+    metallic: 0.05,
+    roughness: 0.42,
+    nDotL: 0.85,
+    nDotV: 0.92,
+    nDotH: 0.95,
+    vDotH: 0.95,
+    lightIrradiance: 2.8,
+  });
+  const camOut = computePhysicalCameraOptics({
+    focalLengthMm: 50,
+    fStop: 1.8,
+    sensorWidthMm: 36,
+    focusDistanceM: 2.5,
+  });
+
+  results.push({
+    id: 'holographic-dct-hrr-2dfft-pbr-camera',
+    name: 'Espectro Holográfico (3D DCT / HRR), Propagación Angular 2D FFT, Cook-Torrance GGX + SSS y Cámara Física ACES',
+    passed:
+      dctCenter < 0 &&
+      dctCorner > 0 &&
+      maxIdx === 1 &&
+      Math.abs(recoveredVec[1] - 1.0) < 1e-6 &&
+      asmOut.outputAmplitude.length === nAsm * nAsm &&
+      Math.abs(asmOut.energyConservationRatio - 1.0) < 0.05 &&
+      brdfOut.ndfGgx > 0 &&
+      brdfOut.acesSrgb.every((c) => Number.isFinite(c) && c >= 0 && c <= 1) &&
+      SEPARABLE_SSS_SKIN_RADII[0] === 1.0 &&
+      Math.abs(camOut.fovHorizontalDeg - 39.6) < 0.2 &&
+      camOut.cocAtInfinityMm > 0 &&
+      camOut.vignetteEdgeFactor > 0.5 &&
+      HELIX_PBR_COOK_TORRANCE_ACES_GLSL.includes('helixAcesFilmic'),
+    detail: `DCT(0.5=${dctCenter.toFixed(2)} vs 0.95=${dctCorner.toFixed(2)}), HRR_peak=${maxIdx}(${recoveredVec[1].toFixed(2)}), 2D-FFT E_ratio=${asmOut.energyConservationRatio}, FOV=${camOut.fovHorizontalDeg}°`,
+  });
+
+  // 55. Cinematografía Física (Super 35, Brown-Conrady, Tercios, Perlin 1D, Amortiguamiento Crítico) + Pipeline Temporal (180°, Motion Blur, Halton TAA, Film Grain)
+  const lensS35 = computeRealLensProjection('super35', 50);
+  const distBarrel = applyBrownConradyDistortion(0.8, 0.4, -0.02, 0.004);
+  const chromaPts = applyChromaticLensShift(0.8, 0.4, lensS35.chromaticK1Rgb, lensS35.k2);
+  const handJitter = computeHandheldCameraJitter(1.75, 0.3, 0.05);
+  let springPos = { value: 0, velocity: 0 };
+  for (let s = 0; s < 45; s++) {
+    springPos = stepCriticallyDampedSpring(springPos, 1.0, 10.0, 1 / 60);
+  }
+  const thirdsFraming = computeRuleOfThirdsFraming([0, 0.78, 0], [0, 0, 2.8], 1, lensS35.fovXDeg, lensS35.fovYDeg);
+  const shutter24 = computeShutterExposure(24, 180);
+  const velVec = computeScreenVelocityVector([10, 10], [18, 12], 180);
+  const halton1 = computeHaltonJitterPair(1);
+  const currBuf = new Uint8ClampedArray([200, 100, 50, 255]);
+  const histBuf = new Float32Array([100, 100, 100, 255]);
+  accumulateTemporalBufferEma(currBuf, histBuf, 0.12);
+  const grainMid = computeTemporalFilmGrainDelta(14, 22, 3, 0.5, 0.04);
+  const grainSat = computeTemporalFilmGrainDelta(14, 22, 3, 1.0, 0.04);
+
+  results.push({
+    id: 'procedural-cinema-and-temporal-pipeline',
+    name: 'Cinematografía Física (Super 35, Brown-Conrady, Tercios, Perlin, Steadicam) + TAA Halton, Motion Blur 180° y Grano',
+    passed:
+      lensS35.sensorWidthMm === 24.89 &&
+      Math.abs(lensS35.fovXDeg - 27.97) < 0.15 &&
+      chromaPts.r[0] !== chromaPts.b[0] &&
+      distBarrel[0] < 0.8 &&
+      Math.abs(handJitter.yawDeltaRad) > 0 &&
+      springPos.value > 0.96 &&
+      springPos.value <= 1.001 &&
+      Math.abs(thirdsFraming.targetScreenU - 1 / 3) < 1e-3 &&
+      Math.abs(shutter24.shutterDurationMs - 20.833) < 0.02 &&
+      velVec[0] === 2 &&
+      velVec[1] === 0.5 &&
+      Math.abs(halton1[0]) <= 0.5 &&
+      Math.round(histBuf[0]) === 112 &&
+      Math.abs(grainSat) < 1e-12 &&
+      Math.abs(grainMid) >= 0 &&
+      HELIX_CINEMA_TEMPORAL_OPTICS_GLSL.includes('helixBrownConrady') &&
+      HELIX_CINEMA_TEMPORAL_OPTICS_GLSL.includes('helixSampleMotionBlur'),
+    detail: `Super35 FOV=${lensS35.fovXDeg}°, Shutter=${shutter24.shutterDurationMs}ms, Spring=${springPos.value.toFixed(3)}, TAA_R=${histBuf[0].toFixed(1)}, GrainPeak=${grainSat}`,
+  });
+
+  // 56. Estabilidad Numérica 120 Hz (RK2 + Némesis) + Brus Precalculado + Simetría Dual Negativa
+  let kvCell = { displacement: 0, velocity: 0, acceleration: 0 };
+  for (let s = 0; s < 240; s++) {
+    kvCell = stepKelvinVoigtNemesisStable120Hz(kvCell, s < 20 ? 350 : 0, 1 / 120);
+  }
+  const brusConst = precomputeBrusShaderConstants();
+  const greenCdSeNm = evaluateFastBrusLambdaNm(2.29, brusConst);
+  const dualNormal = computeDualNegativeSymmetryNormal(0.45, 0.15, 0.22, 0.22);
+
+  results.push({
+    id: 'stable-120hz-brus-precalc-dual-normals',
+    name: 'Estabilidad 120 Hz (RK2 + Némesis), Brus Precalculado GLSL y Normales por Simetría Dual Negativa',
+    passed:
+      Number.isFinite(kvCell.displacement) &&
+      Math.abs(kvCell.displacement) <= 0.5 &&
+      Math.abs(kvCell.velocity) < 0.25 &&
+      brusConst.eGapEv === 1.74 &&
+      Math.abs(greenCdSeNm - 532) < 12 &&
+      dualNormal[0] > 0 &&
+      Math.abs(Math.hypot(dualNormal[0], dualNormal[1], dualNormal[2]) - 1.0) < 1e-9 &&
+      HELIX_FAST_BRUS_CAUCHY_DUAL_GLSL.includes('1239.84193'),
+    detail: `KV120Hz=${kvCell.displacement.toFixed(4)}m, Brus(2.29nm)=${greenCdSeNm}nm, N_dual=[${dualNormal.map((n) => n.toFixed(2)).join(',')}]`,
+  });
+
+  // 57. Motor Acústico-Rúnico (33 Futhorc × P33) + Medidas Mundo + Foto 2D → 3D Estanco (Watertight / Manifold 0 Huecos)
+  const runicPkg = synthesizeRunicWorldSculpture('ᚠᚩᚱᚳ HELIX', 12);
+  const worldTreeMesh = extractIsoSurfaceMesh(buildWorldEntitySdf('golden_tree', 137), 1.0, 12, 'tree');
+  const stencilIds = ['emblem', 'delta_ship', 'botanical_leaf', 'citadel', 'rune_key'] as const;
+  const watertightReports = stencilIds.map((sid) => {
+    const rast = generateBuiltin2DStencil(sid, 24);
+    return inflate2DImageToWatertightMesh(rast.luminance, rast.width, rast.height, 0.22, 0.16, sid);
+  });
+  const allWatertight = watertightReports.every(
+    (r) =>
+      r.audit.isWatertight &&
+      r.audit.isManifold &&
+      r.audit.openBoundaryEdges === 0 &&
+      r.audit.nonManifoldEdges === 0 &&
+      r.audit.estimatedVolumeCm3 > 0,
+  );
+
+  results.push({
+    id: 'runic-p33-world-metrics-and-2d-to-3d-watertight',
+    name: 'Motor Acústico-Rúnico (33×P₃₃), Medidas Mundo y Foto 2D → 3D Estanco (0 Huecos / 0 Bordes No-Manifold)',
+    passed:
+      FUTHORC_RUNE_FORCE_TABLE.length === 33 &&
+      FUTHORC_RUNE_FORCE_TABLE[0].prime === 2 &&
+      FUTHORC_RUNE_FORCE_TABLE[32].prime === 137 &&
+      WORLD_VECTOR_METRICS.avatar[1] === 1.75 &&
+      WORLD_VECTOR_METRICS.terrainPlot[0] === 64.0 &&
+      runicPkg.mesh.triangleCount > 30 &&
+      runicPkg.galdrRecipeJson.includes('helix.galdr.v1') &&
+      worldTreeMesh.triangleCount > 30 &&
+      allWatertight,
+    detail: `Runas=${FUTHORC_RUNE_FORCE_TABLE.length}, TótemTri=${runicPkg.mesh.triangleCount}, 5/5 Stencils Estancos=${allWatertight} (Vol=${watertightReports[0].audit.estimatedVolumeCm3}cm³)`,
+  });
+
+  // 58. Grabador Bidireccional (.galdr.json) + Shader GLSL ES 3.00 + Pack Go Zero-GC (.zip PKZIP)
+  const galdrRec = new BidirectionalGaldrRecorder(128, 128, 120);
+  galdrRec.recordFrame({ t: 0.0, r: 1, rms: 0.4, cp: [0, 0, 2.8], cr: [0.1, 0.2, 0], ld: [0.4, 0.7, 0.8] });
+  galdrRec.recordFrame({ t: 0.5, r: 4, rms: 0.7, cp: [0, 0, 2.8], cr: [0.2, 0.8, 0], ld: [0.4, 0.7, 0.8] });
+  galdrRec.recordFrame({ t: 1.0, r: 7, rms: 0.9, cp: [0, 0, 2.8], cr: [0.3, 1.4, 0], ld: [0.4, 0.7, 0.8] });
+  const stepF1 = galdrRec.stepPlayback();
+  const stepF2 = galdrRec.stepPlayback();
+  const dirRev = galdrRec.reverseDirection();
+  const stepBack = galdrRec.stepPlayback();
+  const stepBack2 = galdrRec.stepPlayback();
+  const compactJson = galdrRec.toCompactJson();
+  const parsedCompact = JSON.parse(compactJson) as { helix_ver?: string; tramas?: unknown[] };
+
+  const goCinemaZip = buildHelixZeroGcGoCinemaZip();
+  const goZipMagicOk =
+    goCinemaZip.zipBytes[0] === 0x50 &&
+    goCinemaZip.zipBytes[1] === 0x4b &&
+    goCinemaZip.zipBytes[2] === 0x03 &&
+    goCinemaZip.zipBytes[3] === 0x04;
+  const runesGoFile = goCinemaZip.files.find((f) => f.path === 'helix/runes_biopixel_engine.go');
+  const mainGoFile = goCinemaZip.files.find((f) => f.path === 'cmd/helix_engine/main.go');
+  const wasmGoFile = goCinemaZip.files.find((f) => f.path === 'cmd/helix_wasm/main.go');
+  const glbGoFile = goCinemaZip.files.find((f) => f.path === 'helix/glb_animated_exporter.go');
+  const coherenceGoFile = goCinemaZip.files.find((f) => f.path === 'helix/coherence_verifier.go');
+  const audioOtoGoFile = goCinemaZip.files.find((f) => f.path === 'helix/audio_output_oto.go');
+  const docsFile = goCinemaZip.files.find((f) => f.path === 'docs/METODOLOGIA_TESIS_HELIX.md');
+
+  const runesContent = typeof runesGoFile?.content === 'string' ? runesGoFile.content : '';
+  const mainContent = typeof mainGoFile?.content === 'string' ? mainGoFile.content : '';
+  const wasmContent = typeof wasmGoFile?.content === 'string' ? wasmGoFile.content : '';
+  const glbContent = typeof glbGoFile?.content === 'string' ? glbGoFile.content : '';
+  const coherenceContent = typeof coherenceGoFile?.content === 'string' ? coherenceGoFile.content : '';
+  const audioOtoContent = typeof audioOtoGoFile?.content === 'string' ? audioOtoGoFile.content : '';
+  const docsContent = typeof docsFile?.content === 'string' ? docsFile.content : '';
+
+  results.push({
+    id: 'galdr-recorder-glsl-es300-and-zero-gc-go-zip',
+    name: 'Grabador Bidireccional (.galdr.json), Shader GLSL ES 3.00 (Brus+Cauchy) y Motor Go Zero-GC + WASM (.zip)',
+    passed:
+      stepF1?.r === 1 &&
+      stepF2?.r === 4 &&
+      dirRev === -1 &&
+      stepBack?.r === 7 &&
+      stepBack2?.r === 4 &&
+      parsedCompact.helix_ver === 'HELIX-3.3-QUANTUM' &&
+      Array.isArray(parsedCompact.tramas) &&
+      parsedCompact.tramas.length === 3 &&
+      HELIX_LIQUID_SCREEN_BRUS_CAUCHY_FRAG_ES300.startsWith('#version 300 es') &&
+      HELIX_LIQUID_SCREEN_BRUS_CAUCHY_FRAG_ES300.includes('E_GAP = 1.74') &&
+      HELIX_LIQUID_SCREEN_BRUS_CAUCHY_FRAG_ES300.includes('CAUCHY_A = 1.48') &&
+      goZipMagicOk &&
+      goCinemaZip.files.length === 16 &&
+      runesContent.includes("'ᛠ'") &&
+      !runesContent.includes("'Ear'") &&
+      runesContent.includes('math.Exp(-nemesisGamma') &&
+      audioOtoContent.includes('"github.com/ebitengine/oto/v3"') &&
+      mainContent.includes('vertices := []float32{') &&
+      mainContent.includes('GuardarArchivo("escena_helix.galdr.json")') &&
+      wasmContent.includes('//go:build js && wasm') &&
+      wasmContent.includes('helix.ExcitarBiopixelesConRuna') &&
+      glbContent.includes('ColorBase  [4]float32') &&
+      glbContent.includes('[]map[string]interface{}{') &&
+      glbContent.includes('"min": []float32{minX, minY, minZ}') &&
+      coherenceContent.includes('ValidarYCorregirEscena') &&
+      docsContent.includes('Weber-Fechner'),
+    detail: `GaldrTramas=${parsedCompact.tramas?.length}, DirRev=${dirRev}, ZipFiles=${goCinemaZip.files.length} (${goCinemaZip.totalBytes}B), PKZIP=${goZipMagicOk}`,
+  });
+
+  const domeMesh = extractIsoSurfaceMesh(
+    buildPresetSdf('davinci_dome', { ribCount: 10, goldenScale: 1.1 }),
+    1.0,
+    14,
+    'helix_davinci_dome',
+  );
+  const archMesh = extractIsoSurfaceMesh(
+    buildPresetSdf('golden_arch', { goldenScale: 1.05 }),
+    1.0,
+    14,
+    'helix_golden_arch',
+  );
+  const colMesh = extractIsoSurfaceMesh(
+    buildPresetSdf('helix_column', { twist: 1.8, ribCount: 8 }),
+    1.0,
+    14,
+    'helix_column',
+  );
+  const domeStl = exportMeshToStlAscii(domeMesh);
+
+  results.push({
+    id: 'davinci-parametric-architecture-sdf',
+    name: 'Arquitectura Da Vinci Paramétrica (Cúpula Áurea, Puente Autoportante, Columna Helicoidal)',
+    passed:
+      domeMesh.vertexCount > 120 &&
+      domeMesh.triangleCount > 200 &&
+      archMesh.vertexCount > 80 &&
+      colMesh.vertexCount > 80 &&
+      domeStl.includes('solid helix_davinci_dome') &&
+      domeStl.includes('endsolid helix_davinci_dome'),
+    detail: `DomeTri=${domeMesh.triangleCount}, ArchTri=${archMesh.triangleCount}, ColTri=${colMesh.triangleCount}`,
+  });
+
+  // 60. Exportador Binario .GLB 2.0 + Compositor Universal (HRR Semántico + Verificador Coherencia + Agentes GOAP/SDF)
+  const glbBytes = exportMeshToGlbBinary(domeMesh, {
+    baseColorRgba: [0.83, 0.64, 0.35, 1.0],
+    metallic: 0.88,
+    roughness: 0.28,
+    includeSkeletonAnim: true,
+  });
+  const glbView = new DataView(glbBytes.buffer, glbBytes.byteOffset, glbBytes.byteLength);
+  const glbMagicOk = glbView.getUint32(0, true) === 0x46546c67 && glbView.getUint32(4, true) === 2;
+  const jsonChunkLen = glbView.getUint32(12, true);
+  const jsonChunkTypeOk = glbView.getUint32(16, true) === 0x4e4f534a;
+  const binHeaderOffset = 20 + jsonChunkLen;
+  const binChunkTypeOk = glbView.getUint32(binHeaderOffset + 4, true) === 0x004e4942;
+  const glbJsonParsed = JSON.parse(
+    new TextDecoder().decode(glbBytes.slice(20, 20 + jsonChunkLen)).trim(),
+  ) as {
+    asset?: { version?: string };
+    accessors?: Array<{ min?: number[]; max?: number[] }>;
+    skins?: unknown[];
+    animations?: unknown[];
+  };
+
+  const hrrMem = new HrrSemanticMemory();
+  const hrrDome = hrrMem.interpretPromptToNode('Cúpula antigua épica en bronce');
+  const hrrAvatar = hrrMem.interpretPromptToNode('Avatar guardián', [hrrDome.node]);
+  const domeCompiled = buildUniversalNodeMesh(hrrDome.node, 12);
+
+  const incoherentAudit = verifyAndFixSceneCoherence([
+    {
+      ...hrrDome.node,
+      position: [0, -1.5, 0],
+      scale: -0.2,
+      params: { twist: 5.0 },
+      runeIndex: 0,
+    },
+    {
+      ...hrrAvatar.node,
+      position: [0.5, 0, 0],
+      runeIndex: 0,
+    },
+  ]);
+
+  let agentTest: GoapAgentState = {
+    id: 'ag1',
+    name: 'Elena',
+    position: [0.1, 0, 0.1],
+    velocity: [0, 0, 0],
+    maxSpeedMs: 2.0,
+    energy: 20,
+    harmony: 80,
+    currentAction: 'Explorar',
+    targetPos: [0, 0, 0],
+    runeIndex: 1,
+  };
+  for (let s = 0; s < 10; s++) {
+    agentTest = stepAutonomousGoapAgent(agentTest, [hrrDome.node, hrrAvatar.node], 0.03, s * 0.03);
+  }
+
+  results.push({
+    id: 'glb-binary-and-universal-composer-cognitive-layer',
+    name: 'Exportador .GLB 2.0 Binario + Compositor Universal (HRR Semántico, Coherencia P33 y Agentes GOAP/SDF)',
+    passed:
+      glbMagicOk &&
+      jsonChunkTypeOk &&
+      binChunkTypeOk &&
+      glbBytes.byteLength % 4 === 0 &&
+      glbJsonParsed.asset?.version === '2.0' &&
+      Array.isArray(glbJsonParsed.accessors?.[0]?.min) &&
+      Array.isArray(glbJsonParsed.accessors?.[0]?.max) &&
+      (glbJsonParsed.skins?.length ?? 0) === 1 &&
+      (glbJsonParsed.animations?.length ?? 0) === 1 &&
+      hrrDome.matchedArchetype === 'davinci_dome' &&
+      hrrDome.node.material === 'gold_bronze' &&
+      hrrAvatar.matchedArchetype === 'avatar_guardian' &&
+      domeCompiled.boundsMin[1] === 0 &&
+      !incoherentAudit.isCoherent &&
+      incoherentAudit.fixesApplied >= 3 &&
+      incoherentAudit.nodes[0].position[1] === 0 &&
+      incoherentAudit.nodes[0].scale === 1.0 &&
+      (incoherentAudit.nodes[0].params?.twist ?? 0) < Math.PI &&
+      agentTest.currentAction === 'RecargarCristal' &&
+      Number.isFinite(agentTest.position[0]),
+    detail: `GLB=${glbBytes.byteLength}B (Rig+Anim+Bounds=OK), HRR=${hrrDome.matchedArchetype}/${hrrAvatar.matchedArchetype}, CoherenciaFixes=${incoherentAudit.fixesApplied}, GOAP=${agentTest.currentAction}`,
   });
 
   return results;
